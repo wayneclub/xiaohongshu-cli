@@ -50,11 +50,15 @@ A terminal-first Xiaohongshu (小红书 / RedNote) CLI for humans and AI agents 
 ## Installation
 
 ```bash
-# Recommended: uv tool (fast, isolated)
+# Lightweight (default): QR login + search/read, no browser download.
+# This is all tools like ikitai need.
 uv tool install xiaohongshu-cli
+# Or: pipx install xiaohongshu-cli
 
-# Or: pipx
-pipx install xiaohongshu-cli
+# Full: adds browser cookie extraction and browser-assisted QR login
+# (downloads a browser runtime, ~1.7 GB).
+uv tool install "xiaohongshu-cli[browser]"
+# Or: pipx install "xiaohongshu-cli[browser]"
 ```
 
 Upgrade to the latest version:

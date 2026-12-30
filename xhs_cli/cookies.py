@@ -482,7 +482,7 @@ def extract_browser_cookies(source: str = "auto") -> tuple[str, dict[str, str]] 
     try:
         browsers = _available_browsers()
     except ImportError:
-        logger.debug("browser_cookie3 not installed")
+        logger.warning("browser_cookie3 not installed; browser cookie extraction needs the optional browser extra: pip install \"xiaohongshu-cli[browser]\"")
         return None
 
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait

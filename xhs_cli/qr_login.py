@@ -328,7 +328,9 @@ def _ensure_camoufox_ready() -> None:
         import camoufox  # noqa: F401
     except ImportError as exc:
         raise BrowserQrLoginUnavailable(
-            "Browser-assisted QR login requires the `camoufox` package."
+            "Browser-assisted QR login requires the optional browser extra. "
+            "Install it with: pip install \"xiaohongshu-cli[browser]\" "
+            "(or use the default QR login, which needs no browser)."
         ) from exc
 
     try:
@@ -361,7 +363,8 @@ def _browser_assisted_qrcode_login(
         from camoufox.sync_api import Camoufox
     except ImportError as exc:
         raise BrowserQrLoginUnavailable(
-            "Camoufox sync API is unavailable in the current environment."
+            "Camoufox sync API is unavailable. Install the optional browser extra: "
+            "pip install \"xiaohongshu-cli[browser]\"."
         ) from exc
 
     state = {"last_status": -1}
