@@ -23,6 +23,10 @@ from .cookies import (
 )
 from .exceptions import NeedVerifyError, UnsupportedOperationError, XhsApiError
 from .html_parser import extract_note_from_html
+from .search_cache import cache_key, get_cached_search, put_cached_search
+
+MAX_SEARCH_PAGE = 10
+MAX_SEARCH_PAGE_SIZE = 20
 
 logger = logging.getLogger(__name__)
 
@@ -278,9 +282,31 @@ class ReadingEndpointsMixin:
         page_size: int = 20,
         sort: str = "general",
         note_type: int = 0,
+        *,
+        prewarm: bool = False,
+        use_cache: bool = True,
     ) -> Any:
+        """Search notes. One request by default; prewarm is opt-in.
+
+        Identical searches within the cache TTL (6h) are served locally
+        instead of hitting the platform again.
+        """
+        if page < 1 or page > MAX_SEARCH_PAGE:
+            raise XhsApiError(
+                f"Search page must be between 1 and {MAX_SEARCH_PAGE} "
+                "(conservative default for legitimate personal use).",
+                code="invalid_page",
+            )
+        page_size = min(page_size, MAX_SEARCH_PAGE_SIZE)
+        key = cache_key(keyword, sort, note_type, page)
+        if use_cache:
+            cached = get_cached_search(key)
+            if cached is not None:
+                logger.debug("Search cache hit for %r page %d", keyword, page)
+                return cached
+
         search_id, is_new_session = _acquire_search_session(keyword, sort, note_type)
-        if is_new_session:
+        if prewarm and is_new_session:
             request_id = self._search_request_id()
             try:
                 self._main_api_post("/api/sns/web/v1/search/onebox", {
@@ -308,11 +334,16 @@ class ReadingEndpointsMixin:
             "geo": "",
             "image_formats": ["jpg", "webp", "avif"],
         })
-        if is_new_session:
+        if prewarm and is_new_session:
             try:
                 self._main_api_get("/api/sns/web/v1/search/recommend", {"keyword": keyword})
             except XhsApiError as exc:
                 logger.debug("Search recommend prefetch failed: %s", exc)
+        if use_cache and isinstance(result, dict):
+            try:
+                put_cached_search(key, result)
+            except OSError as exc:
+                logger.debug("Could not write search cache: %s", exc)
         return result
 
     def get_note_by_id(

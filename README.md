@@ -189,6 +189,22 @@ After any listing command such as `search`, `feed`, `hot`, `user-posts`, `favori
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `OUTPUT` | `auto` | Output format: `json`, `yaml`, `rich`, or `auto` (→ YAML when non-TTY) |
+## Legitimate Use
+
+This tool is made for legitimate personal use: reading and searching with
+your own account, at a human pace. Please respect the platform's terms
+and rate limits.
+
+- Defaults are conservative: at least 2 seconds between requests, a
+  per-run request budget, search results cached locally for 6 hours, and
+  no extra prewarm requests unless you opt in with `--prewarm`.
+- If the platform asks for verification (HTTP 461/471), the CLI stops and
+  records a cooldown (5 minutes, doubling up to 1 hour) that persists
+  across invocations. Complete verification in your browser and retry
+  after the cooldown. The CLI will not retry through a verification wall.
+- This project does not provide verification bypass, IP rotation, or
+  multi-account rotation features, and bulk scraping is out of scope.
+
 ## Rate Limiting & Anti-Detection
 
 xiaohongshu-cli includes comprehensive anti-risk-control measures designed to minimize detection:
@@ -204,8 +220,7 @@ xiaohongshu-cli includes comprehensive anti-risk-control measures designed to mi
 - **macOS-native values**: GPU vendors (Apple M1/M2/M3, Intel Iris), Retina screen resolutions, `MacIntel` platform — all matching a real macOS browser
 
 ### Captcha Cooldown
-- **Progressive backoff**: On captcha trigger (HTTP 461/471), automatically sleeps 5→10→20→30 seconds with increasing delays
-- **Adaptive rate limiting**: Request delay is permanently doubled after a captcha event to reduce future risk
+- **Persistent cooldown**: On verification trigger (HTTP 461/471), the CLI stops and records a cooldown on disk (5 minutes, doubling up to 1 hour) that applies across invocations. Complete verification in your browser and retry afterwards; the CLI does not retry automatically
 
 ### Signed Requests
 - All API calls use `x-s` / `x-s-common` / `x-t` signatures (reverse-engineered from web client)

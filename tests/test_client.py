@@ -147,7 +147,7 @@ class TestReadingEndpointBehavior:
 
         client = XhsClient({"a1": "cookie"})
         try:
-            client.search_notes("openclaw prompt", page=2)
+            client.search_notes("openclaw prompt", page=2, prewarm=True, use_cache=False)
         finally:
             client.close()
 
@@ -184,8 +184,8 @@ class TestReadingEndpointBehavior:
 
         client = XhsClient({"a1": "cookie"})
         try:
-            client.search_notes("openclaw", page=1)
-            client.search_notes("openclaw", page=2)
+            client.search_notes("openclaw", page=1, prewarm=True, use_cache=False)
+            client.search_notes("openclaw", page=2, prewarm=True, use_cache=False)
         finally:
             client.close()
 
@@ -224,7 +224,7 @@ class TestReadingEndpointBehavior:
 
         client = XhsClient({"a1": "cookie"})
         try:
-            client.search_notes("openclaw", page=1)
+            client.search_notes("openclaw", page=1, prewarm=True, use_cache=False)
         finally:
             client.close()
 
@@ -247,7 +247,7 @@ class TestReadingEndpointBehavior:
 
         client = XhsClient({"a1": "cookie"})
         try:
-            client.search_notes("openclaw", page=2)
+            client.search_notes("openclaw", page=2, prewarm=True, use_cache=False)
         finally:
             client.close()
 

@@ -56,11 +56,27 @@ _fix_windows_encoding()
     show_default=True,
     help="Browser to read cookies from (auto = try all installed browsers)",
 )
+@click.option(
+    "--delay",
+    type=float,
+    default=2.0,
+    show_default=True,
+    help="Minimum seconds between requests (conservative default; lower at your own risk)",
+)
+@click.option(
+    "--budget",
+    type=int,
+    default=60,
+    show_default=True,
+    help="Maximum API requests in one run",
+)
 @click.pass_context
-def cli(ctx, verbose: bool, cookie_source: str):
+def cli(ctx, verbose: bool, cookie_source: str, delay: float, budget: int):
     """xhs — Xiaohongshu CLI via reverse-engineered API 📕"""
     ctx.ensure_object(dict)
     ctx.obj["cookie_source"] = cookie_source
+    ctx.obj["request_delay"] = max(0.0, delay)
+    ctx.obj["request_budget"] = max(1, budget)
 
     if verbose:
         logging.basicConfig(level=logging.DEBUG, format="%(name)s %(message)s")

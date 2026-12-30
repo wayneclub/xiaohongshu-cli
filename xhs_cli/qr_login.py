@@ -19,7 +19,7 @@ import time
 from typing import Any
 
 from .client import XhsClient
-from .cookies import save_cookies
+from .cookies import save_cookies, select_session_cookies
 from .exceptions import NeedVerifyError, XhsApiError
 
 logger = logging.getLogger(__name__)
@@ -101,8 +101,13 @@ def _build_saved_cookies(a1: str, webid: str, payload: dict[str, Any]) -> dict[s
 
 
 def _normalize_browser_cookies(raw_cookies: list[dict[str, Any]]) -> dict[str, str]:
-    """Convert Playwright cookies into the local persisted cookie shape."""
-    cookies: dict[str, str] = {}
+    """Convert Playwright cookies into the local persisted cookie shape.
+
+    Keeps the allowlisted names from both xiaohongshu.com and rednote.com,
+    then selects the logged-in domain's set (overseas logins land on
+    rednote.com with id_token; xiaohongshu.com stays guest).
+    """
+    pairs: list[tuple[str, str, str]] = []
     for entry in raw_cookies:
         name = entry.get("name")
         value = entry.get("value")
@@ -111,10 +116,10 @@ def _normalize_browser_cookies(raw_cookies: list[dict[str, Any]]) -> dict[str, s
             continue
         if name not in BROWSER_EXPORT_COOKIE_NAMES:
             continue
-        if not isinstance(domain, str) or "xiaohongshu.com" not in domain:
+        if not isinstance(domain, str):
             continue
-        cookies[name] = value
-    return cookies
+        pairs.append((name, value, domain.lstrip(".")))
+    return select_session_cookies(pairs)
 
 
 def _unwrap_browser_response_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -154,30 +159,37 @@ def _raise_for_browser_response(response: Any) -> None:
         )
 
 
-def _wait_for_browser_login_settled(page: Any) -> None:
-    """Wait briefly for the browser session and post-login page state to stabilize."""
-    try:
-        page.wait_for_url("**/explore*", timeout=5_000)
-    except Exception:
-        logger.debug("Browser-assisted QR login did not navigate to /explore before timeout")
+def _wait_for_browser_login_settled(page: Any, timeout_s: float = 30.0) -> bool:
+    """Wait for the post-login redirect to finish; True once guest=false.
 
-    try:
-        response = page.wait_for_response(
-            lambda resp: "/api/sns/web/v2/user/me" in resp.url and resp.request.method == "GET",
-            timeout=5_000,
-        )
-    except Exception:
-        logger.debug("Browser-assisted QR login did not observe a post-login user/me response before timeout")
-        return
-
-    try:
-        payload = _browser_response_payload(response)
-    except Exception as exc:
-        logger.debug("Failed to parse browser user/me response after QR login: %s", exc)
-        return
-
-    if bool(payload.get("guest", False)):
-        logger.debug("Browser-assisted QR login settled with guest=true in user/me payload: %s", payload)
+    Overseas logins redirect through rednote.com and can take ~15s to
+    settle. A guest=true user/me means login never completed, so callers
+    must not persist that session as logged in.
+    """
+    deadline = time.time() + timeout_s
+    last_guest: bool | None = None
+    while time.time() < deadline:
+        remaining_ms = max(1_000, int((deadline - time.time()) * 1000))
+        try:
+            response = page.wait_for_response(
+                lambda resp: "/api/sns/web/v2/user/me" in resp.url and resp.request.method == "GET",
+                timeout=min(5_000, remaining_ms),
+            )
+        except Exception:
+            continue
+        try:
+            payload = _browser_response_payload(response)
+        except Exception as exc:
+            logger.debug("Failed to parse browser user/me response after QR login: %s", exc)
+            continue
+        if "guest" in payload:
+            last_guest = bool(payload["guest"])
+            if not last_guest:
+                return True
+    logger.warning(
+        "Browser-assisted QR login did not settle as logged in (guest=%s)", last_guest
+    )
+    return False
 
 
 def _resolved_user_id(info: dict[str, object]) -> str:
@@ -416,7 +428,11 @@ def _browser_assisted_qrcode_login(
         if not isinstance(login_info, dict):
             login_info = {}
 
-        _wait_for_browser_login_settled(page)
+        if not _wait_for_browser_login_settled(page):
+            raise XhsApiError(
+                "QR login was confirmed but the browser session never became "
+                "logged in (guest=true). Not saving a guest session; please retry."
+            )
 
         cookies = _normalize_browser_cookies(page.context.cookies())
         session = login_info.get("session")

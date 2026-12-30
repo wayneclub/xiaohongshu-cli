@@ -13,7 +13,15 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-from .constants import CONFIG_DIR_NAME, COOKIE_FILE, INDEX_CACHE_FILE, TOKEN_CACHE_FILE
+from .constants import (
+    CONFIG_DIR_NAME,
+    COOKIE_FILE,
+    INDEX_CACHE_FILE,
+    REDNOTE_DOMAIN,
+    SESSION_DOMAIN_KEY,
+    TOKEN_CACHE_FILE,
+    XIAOHONGSHU_DOMAIN,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -358,13 +366,18 @@ def _extract_in_process(source: str) -> dict[str, str] | None:
         logger.debug("%s", exc)
         return None
 
-    try:
-        jar = loader(domain_name=".xiaohongshu.com")
-    except Exception as exc:
-        logger.debug("%s in-process extraction failed: %s", source, exc)
-        return None
-
-    cookies = {cookie.name: cookie.value for cookie in jar if "xiaohongshu.com" in (cookie.domain or "")}
+    pairs: list[tuple[str, str, str]] = []
+    for domain_name in (".xiaohongshu.com", ".rednote.com"):
+        try:
+            jar = loader(domain_name=domain_name)
+        except Exception as exc:
+            logger.debug("%s in-process extraction failed for %s: %s", source, domain_name, exc)
+            continue
+        pairs.extend(
+            (cookie.name, cookie.value, (cookie.domain or "").lstrip("."))
+            for cookie in jar
+        )
+    cookies = select_session_cookies(pairs)
     if cookies.get("a1"):
         logger.debug("Loaded XHS cookies from %s in-process", source)
         return cookies
@@ -390,8 +403,28 @@ if not loader or not callable(loader):
     sys.exit(0)
 
 try:
-    cj = loader(domain_name=".xiaohongshu.com")
-    cookies = {c.name: c.value for c in cj if "xiaohongshu.com" in (c.domain or "")}
+    pairs = []
+    for domain_name in (".xiaohongshu.com", ".rednote.com"):
+        try:
+            cj = loader(domain_name=domain_name)
+        except Exception:
+            continue
+        pairs.extend((c.name, c.value, (c.domain or "").lstrip(".")) for c in cj)
+    groups = {"xiaohongshu.com": {}, "rednote.com": {}}
+    for name, value, domain in pairs:
+        for known in groups:
+            if domain == known or domain.endswith("." + known):
+                groups[known][name] = value
+                break
+    if groups["rednote.com"].get("id_token"):
+        chosen = "rednote.com"
+    elif groups["xiaohongshu.com"].get("a1"):
+        chosen = "xiaohongshu.com"
+    elif groups["rednote.com"].get("a1"):
+        chosen = "rednote.com"
+    else:
+        chosen = None
+    cookies = {**groups[chosen], "_session_domain": chosen} if chosen else {}
     if cookies.get("a1"):
         print(json.dumps({"browser": source, "cookies": cookies}))
     else:
@@ -521,6 +554,34 @@ def get_cookies(
     raise NoCookieError(cookie_source)
 
 
+def select_session_cookies(pairs: list[tuple[str, str, str]]) -> dict[str, str]:
+    """Pick one domain's cookie set from (name, value, domain) triples.
+
+    Overseas logins land on rednote.com (with id_token) while
+    xiaohongshu.com stays guest, so prefer the rednote set when it carries
+    an id_token; otherwise prefer xiaohongshu.com. The chosen domain is
+    recorded under SESSION_DOMAIN_KEY for API host routing.
+    """
+    groups: dict[str, dict[str, str]] = {XIAOHONGSHU_DOMAIN: {}, REDNOTE_DOMAIN: {}}
+    for name, value, domain in pairs:
+        for known in groups:
+            if domain == known or domain.endswith("." + known):
+                groups[known][name] = value
+                break
+    if groups[REDNOTE_DOMAIN].get("id_token"):
+        chosen = REDNOTE_DOMAIN
+    elif groups[XIAOHONGSHU_DOMAIN].get("a1"):
+        chosen = XIAOHONGSHU_DOMAIN
+    elif groups[REDNOTE_DOMAIN].get("a1"):
+        chosen = REDNOTE_DOMAIN
+    else:
+        return {}
+    return {**groups[chosen], SESSION_DOMAIN_KEY: chosen}
+
+
 def cookies_to_string(cookies: dict[str, str]) -> str:
-    """Format cookies as a cookie header string."""
-    return "; ".join(f"{k}={v}" for k, v in cookies.items())
+    """Format cookies as a cookie header string, skipping local metadata."""
+    return "; ".join(
+        f"{k}={v}" for k, v in cookies.items()
+        if not k.startswith("_") and k != "saved_at"
+    )

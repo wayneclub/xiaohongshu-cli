@@ -234,12 +234,12 @@ Structured error codes returned in the `error.code` field:
 - **No live streaming** — live features not supported
 - **No following/followers list** — XHS web API doesn't expose these endpoints
 - **Single account** — one set of cookies at a time
-- **Rate limited** — built-in Gaussian jitter delay (~1-1.5s) between requests; aggressive usage may trigger captchas or IP blocks
+- **Rate limited** — conservative defaults for legitimate personal use: ≥2s between requests, per-run request budget, 6h local search cache, no search prewarm unless `--prewarm` is passed
 
 ## Anti-Detection Notes for Agents
 
 - **Do NOT parallelize requests** — the built-in rate-limit delay exists for account safety
-- **Captcha recovery**: if `NeedVerifyError` occurs, the client auto-cools-down with increasing delays (5s→10s→20s→30s). Ask the user to complete captcha in browser before retrying
+- **Verification recovery**: if `NeedVerifyError` occurs, stop. A persistent cooldown (5m doubling to 1h) is recorded on disk and applies across CLI invocations. Ask the user to complete verification in their browser and retry only after the cooldown time in the error message. Never retry through a verification wall, rotate IPs, or rotate accounts
 - **Batch operations**: when doing bulk work (e.g., reading many notes), add `time.sleep()` between CLI calls
 - **Session stability**: all requests in a session share a consistent browser fingerprint. Restarting the CLI creates a new fingerprint session
 
@@ -250,3 +250,11 @@ Structured error codes returned in the `error.code` field:
 - If auth fails, ask the user to re-login via `xhs login`.
 - Agent should treat cookie values as secrets (do not echo to stdout unnecessarily).
 - Built-in rate-limit delay protects accounts; do not bypass it.
+
+
+## Legitimate Use
+
+This tool is for legitimate personal use with the user's own account, at a
+human pace, respecting the platform's terms and rate limits. Do not use it
+for bulk scraping. When verification is required, stop and let the user
+complete it in their browser.

@@ -3,6 +3,14 @@
 EDITH_HOST = "https://edith.xiaohongshu.com"
 CREATOR_HOST = "https://creator.xiaohongshu.com"
 HOME_URL = "https://www.xiaohongshu.com"
+
+# Overseas accounts log in on rednote.com; their session (incl. id_token)
+# only works against the rednote API host, while xiaohongshu.com stays guest.
+REDNOTE_API_HOST = "https://webapi.rednote.com"
+REDNOTE_HOME_URL = "https://www.rednote.com"
+SESSION_DOMAIN_KEY = "_session_domain"
+REDNOTE_DOMAIN = "rednote.com"
+XIAOHONGSHU_DOMAIN = "xiaohongshu.com"
 UPLOAD_HOST = "https://ros-upload.xiaohongshu.com"
 
 CHROME_VERSION = "145"

@@ -230,6 +230,7 @@ def test_normalize_browser_cookies_uses_allowlist():
     assert cookies == {
         "a1": "a1-value",
         "web_session": "session-value",
+        "_session_domain": "xiaohongshu.com",
     }
 
 

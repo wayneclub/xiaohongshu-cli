@@ -34,7 +34,12 @@ def _cookie_source(ctx) -> str:
 def get_client(ctx, *, force_refresh: bool = False) -> XhsClient:
     """Get a local client from the click context."""
     _browser, cookies = get_cookies(_cookie_source(ctx), force_refresh=force_refresh)
-    return XhsClient(cookies)
+    obj = ctx.obj or {}
+    return XhsClient(
+        cookies,
+        request_delay=obj.get("request_delay", 2.0),
+        request_budget=obj.get("request_budget", 60),
+    )
 
 
 def run_client_action(ctx, action: Callable[[XhsClient], T]) -> T:

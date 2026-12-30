@@ -39,7 +39,7 @@ class TestSigningHeaders:
         cookies = {"a1": "test_a1_12345678901234567890123456789012345678901234"}
         headers = sign_main_api("GET", "/api/test", cookies)
         expected_keys = {"x-s", "x-s-common", "x-t", "x-b3-traceid", "x-xray-traceid"}
-        assert set(headers.keys()) == expected_keys
+        assert expected_keys <= set(headers.keys())  # xhshow may add headers
 
     def test_xs_has_xys_prefix(self):
         cookies = {"a1": "test_a1_12345678901234567890123456789012345678901234"}
@@ -60,8 +60,8 @@ class TestClientJitter:
     def test_request_delay_default(self):
         client = XhsClient({"a1": "test"})
         try:
-            assert client._request_delay == 1.0
-            assert client._base_request_delay == 1.0
+            assert client._request_delay == 2.0
+            assert client._base_request_delay == 2.0
         finally:
             client.close()
 

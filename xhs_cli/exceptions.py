@@ -13,8 +13,8 @@ class XhsApiError(Exception):
 class NeedVerifyError(XhsApiError):
     """Raised when XHS requires captcha verification."""
 
-    def __init__(self, verify_type: str, verify_uuid: str):
-        super().__init__(f"Captcha required: type={verify_type}, uuid={verify_uuid}")
+    def __init__(self, verify_type: str, verify_uuid: str, message: str | None = None):
+        super().__init__(message or f"Captcha required: type={verify_type}, uuid={verify_uuid}")
         self.verify_type = verify_type
         self.verify_uuid = verify_uuid
 

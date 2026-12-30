@@ -7,7 +7,7 @@ import click
 from ..client import XhsClient
 from ..command_normalizers import normalize_xhs_user_payload
 from ..cookies import clear_cookies, get_cookies
-from ..exceptions import XhsApiError
+from ..exceptions import SessionExpiredError, XhsApiError
 from ..formatter import (
     console,
     maybe_print_structured,
@@ -75,13 +75,9 @@ def login(ctx, cookie_source: str | None, as_json: bool, as_yaml: bool, use_qrco
             user = normalize_xhs_user_payload(info)
 
             if user["guest"]:
-                # Session not yet propagated; still valid
-                if not _emit_payload(
-                    {"authenticated": True, "user": {"id": user["id"]}},
-                    as_json=as_json,
-                    as_yaml=as_yaml,
-                ):
-                    print_success("Logged in (session saved)")
+                # Guest session means login never completed; fail closed
+                # instead of reporting a saved guest session as logged in.
+                raise SessionExpiredError()
             else:
                 if not _emit_payload({"authenticated": True, "user": user}, as_json=as_json, as_yaml=as_yaml):
                     _print_login_success(user)
@@ -138,6 +134,8 @@ def status(ctx, as_json: bool, as_yaml: bool):
     def _show_status() -> None:
         info = run_client_action(ctx, lambda client: client.get_self_info())
         user = normalize_xhs_user_payload(info)
+        if user.get("guest"):
+            raise SessionExpiredError()
 
         if not _emit_payload({"authenticated": True, "user": user}, as_json=as_json, as_yaml=as_yaml):
             _print_status_summary(user)
@@ -163,6 +161,8 @@ def whoami(ctx, as_json: bool, as_yaml: bool):
     def _show_profile() -> None:
         info = run_client_action(ctx, lambda client: client.get_self_info())
         user = normalize_xhs_user_payload(info)
+        if user.get("guest"):
+            raise SessionExpiredError()
 
         if not _emit_payload({"user": user}, as_json=as_json, as_yaml=as_yaml):
             render_user_info(info)

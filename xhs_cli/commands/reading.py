@@ -54,10 +54,12 @@ TYPE_MAP = {
 @click.argument("keyword")
 @click.option("--sort", type=click.Choice(["general", "popular", "latest"]), default="general", help="Sort order")
 @click.option("--type", "note_type", type=click.Choice(["all", "video", "image"]), default="all", help="Note type")
-@click.option("--page", default=1, help="Page number")
+@click.option("--page", default=1, help="Page number (max 10)")
+@click.option("--prewarm", is_flag=True, default=False, help="Send extra prewarm requests (off by default to keep request count low)")
+@click.option("--no-cache", is_flag=True, default=False, help="Bypass the local 6h search cache")
 @structured_output_options
 @click.pass_context
-def search(ctx, keyword: str, sort: str, note_type: str, page: int, as_json: bool, as_yaml: bool):
+def search(ctx, keyword: str, sort: str, note_type: str, page: int, prewarm: bool, no_cache: bool, as_json: bool, as_yaml: bool):
     """Search notes by keyword."""
     def _search_action(client):
         result = client.search_notes(
@@ -65,6 +67,8 @@ def search(ctx, keyword: str, sort: str, note_type: str, page: int, as_json: boo
             page=page,
             sort=SORT_MAP[sort],
             note_type=TYPE_MAP[note_type],
+            prewarm=prewarm,
+            use_cache=not no_cache,
         )
         _cache_tokens_from_items(result, xsec_source="pc_search")
         save_index_from_items(result, xsec_source="pc_search")
